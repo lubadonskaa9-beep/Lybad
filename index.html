@@ -82,10 +82,10 @@ const PN={polza:'Polza.AI',or:'OpenRouter'},CATS=['Игры','Аниме','Фи�
 const URLS={polza:'https://polza.ai/api/v1/chat/completions',or:'https://openrouter.ai/api/v1/chat/completions'};
 let fcat='Все',fq='',tab='home',BT='my',PT='author',AAV=null,EC=null,EP=null,AV='',PAV='',CID=null,busy=false,ctrl=null,askFn=null;
 function load(){try{const d=JSON.parse(localStorage.getItem(K));if(d&&d.chars)return d}catch(e){}return{set:{},chars:[],personas:[],pid:null,chats:{}}}
-let S=load();
+let S=load();const KS='lybad_set_v1';try{const t=JSON.parse(localStorage.getItem(KS));if(t&&typeof t==='object')S.set=t}catch(e){}
 function norm(){S.set=S.set||{};const s=S.set;s.key=s.key||'';s.custom=s.custom||'';if(s.post===undefined)s.post=true;if(s.pre===undefined)s.pre=false;s.pi=s.pi||'';if(s.v2!==3){s.v2=3;s.pre=false;s.post=false;s.pi='';s.temp=0.9;s.fp=0.3}if(!s.prov){s.prov=(s.key&&!s.key.startsWith('pza_'))?'or':'polza'}if(!s.model||(s.prov==='polza'&&s.model.includes(':free')))s.model=PM[s.prov][0];S.chars=S.chars||[];S.personas=S.personas||[];S.chats=S.chats||{};S.author=S.author||{name:'',bio:'',ava:''}}
 norm();
-function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('Хранилище переполнено, сделайте резервную копию')}}
+function save(){let ok=true;try{localStorage.setItem(KS,JSON.stringify(S.set))}catch(e){}try{localStorage.setItem(K,JSON.stringify(S))}catch(e){ok=false;toast('Хранилище переполнено, сделайте резервную копию')}return ok}
 const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const fmt=t=>esc(t).replace(/\*([^*]+)\*/g,'<i class="act">*$1*</i>').replace(/\n/g,'<br>');
@@ -208,7 +208,7 @@ function vSettings(){const s=S.set;
  <div class="card"><h3 style="margin-top:0">Данные</h3><button class="btn sec w" onclick="exp()">⬇️ Скачать резервную копию (JSON)</button>
  <label class="btn sec w">⬆️ Восстановить из файла<input type="file" accept=".json,application/json" hidden onchange="imp(this)"></label></div>`}
 function provCh(){$('#s_model').innerHTML=PM[$('#s_prov').value].map(m=>`<option>${m}</option>`).join('')}
-function saveSet(){S.set={key:$('#s_key').value.trim(),prov:$('#s_prov').value,model:$('#s_model').value,custom:$('#s_custom').value.trim(),post:$('#s_post').checked,pre:$('#s_pre').checked,pi:$('#s_pi').value.trim(),v2:3,temp:parseFloat($('#s_temp').value)||0.9,fp:Math.max(0,parseFloat($('#s_fp').value)||0)};save();render();toast('Сохранено ✓',1)}
+function saveSet(){S.set={key:$('#s_key').value.trim(),prov:$('#s_prov').value,model:$('#s_model').value,custom:$('#s_custom').value.trim(),post:$('#s_post').checked,pre:$('#s_pre').checked,pi:$('#s_pi').value.trim(),v2:3,temp:parseFloat($('#s_temp').value)||0.9,fp:Math.max(0,parseFloat($('#s_fp').value)||0)};const ok=save();render();ok?toast('Сохранено ✓',1):toast('Настройки сохранены, но хранилище переполнено: скачай резервную копию и удали старые чаты')}
 function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='lybad-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove()}
 function imp(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.chars||!d.chats||!d.personas)throw 0;ask('Заменить все текущие данные данными из файла?',()=>{S=d;norm();save();render();toast('Данные восстановлены ✓',1)})}catch(e){toast('Файл не похож на резервную копию LybaD')}};r.readAsText(f);inp.value=''}
 

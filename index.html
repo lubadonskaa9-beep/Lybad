@@ -77,7 +77,7 @@ i.act{font-style:italic;color:var(--tx2)}
 <div id="modal"><div class="mb" id="mb"></div></div><div id="toast"></div>
 <script>
 const K='lybad_v1',$=s=>document.querySelector(s);
-const PM={polza:['openai/gpt-oss-120b','deepseek/deepseek-v4-flash'],or:['google/gemma-3-27b-it:free','meta-llama/llama-3.3-70b-instruct:free','mistralai/mistral-small-3.1-24b-instruct:free']};
+const PM={polza:['openai/gpt-oss-120b','deepseek/deepseek-v4-flash','aion-labs/aion-2.0'],or:['google/gemma-3-27b-it:free','meta-llama/llama-3.3-70b-instruct:free','mistralai/mistral-small-3.1-24b-instruct:free']};
 const PN={polza:'Polza.AI',or:'OpenRouter'},CATS=['Игры','Аниме','Фильмы','Оригинальные','18+ / Без границ'];
 const URLS={polza:'https://polza.ai/api/v1/chat/completions',or:'https://openrouter.ai/api/v1/chat/completions'};
 let fcat='Все',fq='',tab='home',BT='my',PT='author',AAV=null,EC=null,EP=null,AV='',PAV='',CID=null,busy=false,ctrl=null,askFn=null;
@@ -197,7 +197,7 @@ function delP(id){ask('Удалить Персону?',()=>{S.personas=S.persona
 function vSettings(){const s=S.set;
  return `<h2>Настройки</h2><div class="card"><label>Провайдер</label><select id="s_prov" onchange="provCh()"><option value="polza" ${s.prov==='polza'?'selected':''}>Polza.AI (ключ pza_..., оплата в ₽)</option><option value="or" ${s.prov==='or'?'selected':''}>OpenRouter</option></select>
  <label>API-ключ</label><input id="s_key" type="password" value="${esc(s.key)}" placeholder="pza_... или sk-or-v1-..." autocomplete="off">
- <label>Модель</label><select id="s_model">${PM[s.prov].map(m=>`<option ${s.model===m?'selected':''}>${m}</option>`).join('')}</select>
+ <label>Модель</label><select id="s_model" onchange="$('#s_custom').value=''">${PM[s.prov].map(m=>`<option ${s.model===m?'selected':''}>${m}</option>`).join('')}</select>
  <label>Или своя модель (приоритетнее списка)</label><input id="s_custom" value="${esc(s.custom)}" placeholder="vendor/model">
  <label style="display:flex;gap:10px;align-items:center;color:var(--tx);margin-top:14px"><input type="checkbox" id="s_post" ${s.post?'checked':''} style="width:auto"> Инструкция в конце последнего сообщения (бот действует первым)</label>
  <label style="display:flex;gap:10px;align-items:center;color:var(--tx)"><input type="checkbox" id="s_pre" ${s.pre?'checked':''} style="width:auto"> Префилл: ответ начинается с «*» (выключи, если API ругается)</label>

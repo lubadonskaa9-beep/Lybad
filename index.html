@@ -71,7 +71,7 @@ i.act{font-style:italic;color:var(--tx2)}
 <div id="app"><header><svg viewBox="22 24 156 180" width="32" height="37" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C3AED"/><stop offset="1" stop-color="#06B6D4"/></linearGradient></defs><path d="M40 30H100A70 70 0 0 1 100 170H66L30 198L40 164Z" fill="url(#hg)"/><path d="M92 62Q96 96 130 100Q96 104 92 138Q88 104 54 100Q88 96 92 62Z" fill="#0F1117"/><circle cx="142" cy="64" r="6" fill="#fff" opacity=".9"/></svg><span class="logo">LybaD</span><span id="hb" class="sm" style="margin-left:auto;flex:none"></span></header>
 <div id="view"></div><nav id="nav"></nav></div>
 <div id="chat"><div class="wm">LybaD</div>
-<div class="ch"><button class="ib" id="cb">←</button><div id="cav"></div><div class="t"><div id="ct" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div><div id="stars"></div></div><button class="ib" id="cp" title="Персона для этого чата">👤</button><button class="ib" id="cm" style="width:auto;padding:0 12px;font-size:14px">📌 Память</button><button class="ib" id="cc">🧹</button></div>
+<div class="ch"><button class="ib" id="cb">←</button><div id="cav"></div><div class="t"><div id="ct" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div><div id="stars"></div></div><button class="ib" id="cn" title="Новый сюжет">➕</button><button class="ib" id="cp" title="Персона для этого чата">👤</button><button class="ib" id="cm" style="width:auto;padding:0 12px;font-size:14px">📌 Память</button><button class="ib" id="cc">🧹</button></div>
 <div id="msgs"></div>
 <div class="inp"><textarea id="ti" rows="1" placeholder="Ваше сообщение..."></textarea><button class="btn" id="sb">➤</button></div></div>
 <div id="modal"><div class="mb" id="mb"></div></div><div id="toast"></div>
@@ -83,9 +83,18 @@ const URLS={polza:'https://polza.ai/api/v1/chat/completions',or:'https://openrou
 let fcat='Все',fq='',tab='home',BT='my',PT='author',AAV=null,EC=null,EP=null,AV='',PAV='',CID=null,busy=false,ctrl=null,askFn=null;
 function load(){try{const d=JSON.parse(localStorage.getItem(K));if(d&&d.chars)return d}catch(e){}return{set:{},chars:[],personas:[],pid:null,chats:{}}}
 let S=load();const KS='lybad_set_v1';try{const t=JSON.parse(localStorage.getItem(KS));if(t&&typeof t==='object')S.set=t}catch(e){}
-function norm(){S.set=S.set||{};const s=S.set;s.key=s.key||'';s.custom=s.custom||'';if(s.post===undefined)s.post=true;if(s.pre===undefined)s.pre=false;s.pi=s.pi||'';if(s.v2!==3){s.v2=3;s.pre=false;s.post=false;s.pi='';s.temp=0.9;s.fp=0.3}if(!s.prov){s.prov=(s.key&&!s.key.startsWith('pza_'))?'or':'polza'}if(!s.model||(s.prov==='polza'&&s.model.includes(':free')))s.model=PM[s.prov][0];S.chars=S.chars||[];S.personas=S.personas||[];S.chats=S.chats||{};S.author=S.author||{name:'',bio:'',ava:''}}
+function norm(){S.set=S.set||{};const s=S.set;s.key=s.key||'';s.custom=s.custom||'';if(s.post===undefined)s.post=true;if(s.pre===undefined)s.pre=false;s.pi=s.pi||'';if(s.v2!==3){s.v2=3;s.pre=false;s.post=false;s.pi='';s.temp=0.9;s.fp=0.3}if(!s.prov){s.prov=(s.key&&!s.key.startsWith('pza_'))?'or':'polza'}if(!s.model||(s.prov==='polza'&&s.model.includes(':free')))s.model=PM[s.prov][0];S.chars=S.chars||[];S.personas=S.personas||[];S.chats=S.chats||{};S.arch=S.arch||[];S.author=S.author||{name:'',bio:'',ava:''}}
 norm();
-function save(){let ok=true;try{localStorage.setItem(KS,JSON.stringify(S.set))}catch(e){}try{localStorage.setItem(K,JSON.stringify(S))}catch(e){ok=false;toast('Хранилище переполнено, сделайте резервную копию')}return ok}
+/* хранилище: localStorage (быстро, ~5 МБ) + IndexedDB (сотни МБ). При запуске берётся более свежая копия по метке S.ts */
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('lybad_db',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function idbSet(v){const db=await idb();return new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,'S');t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})}
+async function idbGet(){const db=await idb();return new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get('S');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
+let idbT=null,idbOk=typeof indexedDB!=='undefined';
+function flushIdb(){if(!idbOk)return;clearTimeout(idbT);idbSet(S).catch(()=>{idbOk=false})}
+function save(){S.ts=Date.now();let ok=true;try{localStorage.setItem(KS,JSON.stringify(S.set))}catch(e){}
+ try{localStorage.setItem(K,JSON.stringify(S))}catch(e){ok=idbOk;if(!idbOk)toast('Хранилище переполнено, сделайте резервную копию')}
+ if(idbOk){clearTimeout(idbT);idbT=setTimeout(flushIdb,200)}return ok}
+addEventListener('pagehide',flushIdb);
 const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const fmt=t=>esc(t).replace(/\*([^*]+)\*/g,'<i class="act">*$1*</i>').replace(/\n/g,'<br>');
@@ -119,7 +128,7 @@ function list(){const q=fq.trim().toLowerCase();
  return L.map(c=>{const ch=S.chats[c.id],r=ch&&ch.rate?`<span style="color:#ffb300">★ ${ch.rate}</span>`:'<span>☆ нет оценки</span>',
   d=(c.look||c.char||c.greet||'').replace(/\*/g,''),au=S.author.name?' · ✍️ '+esc(S.author.name):'';
   return `<div class="card"><div class="item" onclick="openChat('${c.id}')">${av(c.ava,c.name)}<div class="inf"><div class="nm">${esc(c.name)}${c.cat?`<span class="badge">${esc(c.cat)}</span>`:''}</div><div class="sm">${r}${au}</div><div class="sm">${esc(d)}</div></div></div>
-  <button class="btn w" onclick="openChat('${c.id}')">💬 Начать чат</button></div>`}).join('')}
+  ${hasUser(ch)?`<div class="row"><button class="btn" onclick="openChat('${c.id}')">💬 Продолжить</button><button class="btn sec" onclick="newStoryFor('${c.id}')">➕ Новый сюжет</button></div>`:`<button class="btn w" onclick="openChat('${c.id}')">💬 Начать чат</button>`}</div>`}).join('')}
 
 /* чаты */
 const idTs=id=>parseInt(String(id).slice(0,-4),36)||0;
@@ -127,11 +136,12 @@ function lastTs(ch){return ch.upd||(ch.msgs.length?idTs(ch.msgs[ch.msgs.length-1
 function fmtTime(t){if(!t)return '';const d=new Date(t),n=new Date();
  if(d.toDateString()===n.toDateString())return d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
  return d.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'})}
-function vChats(){
+function vChats(){return vChatsA()+vArch()}
+function vChatsA(){
  const L=S.chars.map(c=>({c,ch:S.chats[c.id]})).filter(x=>x.ch&&x.ch.msgs.some(m=>m.role==='user')).sort((a,b)=>lastTs(b.ch)-lastTs(a.ch));
  if(!L.length)return `<h2>Чаты</h2><div class="empty">Чатов пока нет.<br>Выберите бота на главной и начните диалог.<button class="btn w" onclick="go('home')">🏠 На главную</button></div>`;
  return `<h2>Чаты (${L.length})</h2>`+L.map(({c,ch})=>{const m=ch.msgs[ch.msgs.length-1],r=ch.rate?`<span style="color:#ffb300"> ★${ch.rate}</span>`:'';
-  return `<div class="card"><div class="item" onclick="openChat('${c.id}')">${av(c.ava,c.name)}<div class="inf"><div class="nm">${esc(c.name)}${r}</div><div class="sm">${m.role==='user'?'Вы: ':''}${esc(m.content.replace(/\*/g,''))}</div></div><div class="cnt" style="flex:none">${fmtTime(lastTs(ch))}</div></div></div>`}).join('')}
+  return `<div class="card"><div class="item" onclick="openChat('${c.id}')">${av(c.ava,c.name)}<div class="inf"><div class="nm">${esc(c.name)}${r}</div><div class="sm">${m.role==='user'?'Вы: ':''}${esc(mac(m.content,c).replace(/\*/g,''))}</div></div><div class="cnt" style="flex:none">${fmtTime(lastTs(ch))}</div></div></div>`}).join('')}
 
 /* мои персонажи */
 function vMine(){
@@ -140,13 +150,108 @@ function vMine(){
   <div class="row" style="margin-top:10px"><button class="btn sec" onclick="editChar('${c.id}')">✏️ Редактировать</button><button class="btn red" onclick="delChar('${c.id}')">🗑️ Удалить</button></div></div>`).join(''):'<div class="empty">Персонажей пока нет.<br>Создать бота можно в Профиле → Автор.</div>')}
 function newChar(){EC=null;AV='';BT=tab;go('create')}
 function editChar(id){EC=S.chars.find(c=>c.id===id);AV=EC.ava||'';BT=tab;go('create')}
-function delChar(id){ask('Удалить персонажа и весь его чат?',()=>{S.chars=S.chars.filter(c=>c.id!==id);delete S.chats[id];save();render()})}
+function delChar(id){ask('Удалить персонажа и весь его чат?',()=>{S.chars=S.chars.filter(c=>c.id!==id);delete S.chats[id];S.arch=S.arch.filter(a=>a.cid!==id);save();render()})}
+
+
+/*PURE-START*/
+/* достаёт JSON-объект из ответа модели (убирает ```-ограждения и лишний текст) */
+function parseJson(t){t=String(t||'').replace(/```json|```/gi,'');const i=t.indexOf('{'),j=t.lastIndexOf('}');
+ if(i<0||j<=i)throw new Error('Модель вернула не JSON, попробуй ещё раз');
+ try{return JSON.parse(t.slice(i,j+1))}catch(e){throw new Error('Модель вернула битый JSON, попробуй ещё раз')}}
+/* читает карточку из tEXt/iTXt-чанков PNG (ключи chara / ccv3, base64 -> utf-8 JSON) */
+function pngCard(u8){
+ const sig=[137,80,78,71,13,10,26,10];
+ if(u8.length<16||sig.some((b,i)=>u8[i]!==b))throw new Error('Это не PNG-файл');
+ const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength),found={};
+ const zero=(a,from)=>{const k=a.indexOf(0,from);return k<0?a.length:k};
+ const lat=a=>new TextDecoder('latin1').decode(a);
+ let p=8;
+ while(p+8<=u8.length){
+  const len=dv.getUint32(p),type=String.fromCharCode(u8[p+4],u8[p+5],u8[p+6],u8[p+7]),d=u8.subarray(p+8,p+8+len);
+  if(type==='tEXt'){const z=zero(d,0),k=lat(d.subarray(0,z));if(k==='chara'||k==='ccv3')found[k]=lat(d.subarray(z+1))}
+  else if(type==='iTXt'){const z=zero(d,0),k=lat(d.subarray(0,z));
+   if((k==='chara'||k==='ccv3')&&d[z+1]===0){const z2=zero(d,z+3),z3=zero(d,z2+1);found[k]=new TextDecoder().decode(d.subarray(z3+1))}}
+  if(type==='IEND')break;
+  p+=12+len}
+ const raw=found.chara||found.ccv3;
+ if(!raw)throw new Error('В PNG нет данных карточки (chara). Нужна карточка формата TavernAI / Chub');
+ const bin=atob(raw.replace(/\s/g,'')),b=new Uint8Array(bin.length);
+ for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);
+ return JSON.parse(new TextDecoder('utf-8').decode(b))}
+/* Character Card V1 / V2 / V3 -> поля нашей формы */
+function cardFields(card){
+ const d=card&&card.data?card.data:card;
+ if(!d||!d.name)throw new Error('В файле нет карточки персонажа (нет поля name)');
+ const fx=t=>String(t||'').replace(/<USER>/gi,'{{user}}').replace(/<BOT>/gi,'{{char}}').trim();
+ const book=d.character_book&&Array.isArray(d.character_book.entries)?d.character_book.entries.map(e=>e&&e.content).filter(Boolean).join('\n'):'';
+ return{
+  name:fx(d.name),
+  look:fx(d.description),
+  char:[fx(d.personality),d.mes_example?'Пример речи:\n'+fx(d.mes_example):''].filter(Boolean).join('\n\n'),
+  lore:[fx(d.scenario),fx(book)].filter(Boolean).join('\n\n'),
+  greet:fx(d.first_mes),
+  rel:fx(d.extensions&&d.extensions.rel),cat:fx(d.extensions&&d.extensions.cat)}}
+/*PURE-END*/
+
+/* ===== 1. Быстрое создание бота ===== */
+const setF=(id,v)=>{const e=$('#'+id);if(e&&v!==undefined&&v!==null)e.value=String(v)};
+/* подставляет поля в форму создания (ничего не сохраняет, пока не нажата «Сохранить») */
+function fillForm(f){setF('c_name',f.name);setF('c_look',f.look);setF('c_char',f.char);setF('c_rel',f.rel);setF('c_lore',f.lore);setF('c_greet',f.greet);
+ if(f.cat&&CATS.includes(f.cat)&&$('#c_cat'))$('#c_cat').value=f.cat}
+/* генерация карточки по короткой идее текущей подключённой моделью */
+async function genBot(){
+ if(busy)return toast('Подожди, сейчас идёт ответ в чате');
+ const idea=$('#c_idea').value.trim();if(!idea)return toast('Опиши идею персонажа в 1–2 предложениях');
+ const b=$('#c_genbtn');b.disabled=true;b.textContent='⏳ Генерирую...';
+ const sm='Ты автор карточек персонажей для ролевых игр. По идее пользователя придумай персонажа и верни ТОЛЬКО JSON без пояснений и без markdown-ограждений. Ключи: name (имя), cat (одно из: '+CATS.join(' | ')+'), look (внешность и одежда, 3–5 предложений), char (характер, манера речи, привычки, 4–6 предложений), rel (отношение к игроку и статус отношений в начале истории, 1–3 предложения, игрока называй {{user}}), lore (мир, сценарий, обстоятельства встречи, 4–8 предложений), greet (первое сообщение бота от третьего лица: действия в *звёздочках*, реплики с тире, 2–3 абзаца, без вопроса в конце и без действий и слов за {{user}}). Все персонажи совершеннолетние. Пиши по-русски.';
+ try{const t=await api([{role:'system',content:sm},{role:'user',content:idea}],null,undefined,{max_tokens:2000});
+  fillForm(parseJson(t));toast('Готово: проверь поля и нажми «Сохранить» ✓',1)}
+ catch(e){toast(e.message)}
+ finally{b.disabled=false;b.textContent='✨ Сгенерировать'}}
+
+/* ===== 2. Импорт карточек (.json / .png) ===== */
+async function impCard(inp){const f=inp.files[0];if(!f)return;inp.value='';
+ try{const isPng=/\.png$/i.test(f.name)||f.type==='image/png',buf=new Uint8Array(await f.arrayBuffer());
+  const card=isPng?pngCard(buf):JSON.parse(new TextDecoder().decode(buf).replace(/^\uFEFF/,''));
+  if(Array.isArray(card)){let n=0;/* пачка карточек: сразу добавляем всех ботов */
+   card.forEach(c=>{try{const x=cardFields(c);S.chars.push({id:uid(),name:x.name,cat:CATS.includes(x.cat)?x.cat:'Игры',ava:'',greet:x.greet,look:x.look,char:x.char,rel:x.rel||'',lore:x.lore});n++}catch(e){}});
+   save();toast('Добавлено ботов: '+n,1);go('home');return}
+  fillForm(cardFields(card));
+  if(isPng)readImg(f,v=>{AV=v;pv('#c_pv',v)});
+  toast('Карточка импортирована: проверь поля и нажми «Сохранить» ✓',1)}
+ catch(e){toast(e.message&&e.message!=='[object Object]'?e.message:'Не удалось прочитать файл')}}
+
+/* ===== 3. Сюжеты: несколько историй с одним ботом ===== */
+/* активный чат бота лежит в S.chats[id]; старые сюжеты — в S.arch */
+const hasUser=ch=>!!(ch&&ch.msgs&&ch.msgs.some(m=>m.role==='user'));
+function archiveChat(id){const ch=S.chats[id];if(!hasUser(ch))return;
+ const u=ch.msgs.find(m=>m.role==='user');
+ S.arch.unshift({id:uid(),cid:id,msgs:ch.msgs,mem:ch.mem||[],pid:ch.pid,rate:ch.rate||0,sumAt:ch.sumAt||0,upd:lastTs(ch),title:(u?u.content:'').replace(/\*/g,'').slice(0,50)})}
+function freshChat(id,pid){const c=S.chars.find(x=>x.id===id);
+ S.chats[id]={msgs:c&&c.greet?[{id:uid(),role:'assistant',content:c.greet}]:[],mem:[],pid}}
+/* кнопка ➕ в чате: текущий сюжет уходит в архив, начинается чистый */
+function newStory(){if(!CID||busy)return;
+ ask('Начать новый сюжет с этим ботом? Текущий сохранится в «Чаты → Сюжеты».',()=>{const id=CID;archiveChat(id);freshChat(id,S.chats[id].pid);save();stars();renderChat();toast('Новый сюжет начат ✓',1)})}
+/* то же с главной, без входа в чат */
+function newStoryFor(id){ask('Начать новый сюжет с этим ботом? Текущий сохранится в «Чаты → Сюжеты».',()=>{archiveChat(id);freshChat(id,(S.chats[id]||{}).pid);save();openChat(id)})}
+/* продолжить старый сюжет: он становится активным, активный уходит в архив */
+function restoreStory(aid){const a=S.arch.find(x=>x.id===aid);if(!a)return;
+ S.arch=S.arch.filter(x=>x!==a);archiveChat(a.cid);
+ S.chats[a.cid]={msgs:a.msgs,mem:a.mem||[],pid:a.pid,rate:a.rate||0,sumAt:a.sumAt||0,upd:Date.now()};save();openChat(a.cid)}
+function delStory(aid){ask('Удалить этот сюжет?',()=>{S.arch=S.arch.filter(x=>x.id!==aid);save();render()})}
+function vArch(){
+ const L=S.arch.map(a=>({a,c:S.chars.find(c=>c.id===a.cid)})).filter(x=>x.c).sort((x,y)=>y.a.upd-x.a.upd);
+ if(!L.length)return '';
+ return `<h2 style="margin-top:18px">📚 Сюжеты (${L.length})</h2>`+L.map(({a,c})=>{const m=a.msgs[a.msgs.length-1];
+  return `<div class="card"><div class="item" onclick="restoreStory('${a.id}')">${av(c.ava,c.name)}<div class="inf"><div class="nm">${esc(c.name)}${a.rate?`<span style="color:#ffb300"> ★${a.rate}</span>`:''}</div><div class="sm">${esc(a.title||'Без названия')}</div><div class="sm">${m?esc(mac(m.content,c).replace(/\*/g,'')):''}</div></div><div class="cnt" style="flex:none">${fmtTime(a.upd)}</div></div>
+  <div class="row" style="margin-top:8px"><button class="btn" onclick="restoreStory('${a.id}')">▶️ Продолжить</button><button class="btn red" onclick="delStory('${a.id}')">🗑️</button></div></div>`}).join('')}
 
 /* конструктор */
 function vCreate(){const c=EC||{};
  const ta=(id,l,v,ph)=>`<label>${l}</label><textarea id="${id}" placeholder="${ph}">${esc(v)}</textarea>`;
  return `<h2>${EC?'Редактировать':'Новый'} персонаж</h2>
- <details class="card" open><summary>🧑 Основная инфа</summary>
+ <details class="card" open><summary>✨ Быстрое создание</summary><label>Идея персонажа (1–2 предложения)</label><textarea id="c_idea" placeholder="Холодный наёмник, который защищает героиню и скрывает, что она ему небезразлична"></textarea><button class="btn w" id="c_genbtn" onclick="genBot()">✨ Сгенерировать</button><label class="btn sec w" style="margin-top:8px">📥 Импорт карточки (.json / .png)<input type="file" accept=".json,.png,application/json,image/png" hidden onchange="impCard(this)"></label><div class="sm" style="white-space:normal;margin-top:6px">Поля ниже заполнятся сами. Проверь и нажми «Сохранить».</div></details>
+  <details class="card" open><summary>🧑 Основная инфа</summary>
  <label>Имя бота</label><input id="c_name" value="${esc(c.name)}">
  <label>Категория</label><select id="c_cat">${CATS.map(k=>`<option ${c.cat===k?'selected':''}>${k}</option>`).join('')}</select>
  <label>Аватарка (ссылка)</label><input value="${AV.startsWith('data:')?'':esc(AV)}" oninput="AV=this.value;pv('#c_pv',AV)" placeholder="https://...">
@@ -203,12 +308,13 @@ function vSettings(){const s=S.set;
  <label style="display:flex;gap:10px;align-items:center;color:var(--tx)"><input type="checkbox" id="s_pre" ${s.pre?'checked':''} style="width:auto"> Префилл: ответ начинается с «*» (выключи, если API ругается)</label>
  <label>Текст инструкции (пусто = стандартная; можно {{char}} и {{user}})</label><textarea id="s_pi" style="min-height:120px" placeholder="${esc(PI_DEF)}">${esc(s.pi)}</textarea>
  <label>Температура (0.5–1.0, ниже = грамотнее и послушнее; как было раньше: 0.9)</label><input id="s_temp" type="number" step="0.05" min="0.3" max="1.2" value="${s.temp}">
- <label>Штраф за повторы (0 = выкл; как было раньше: 0.3)</label><input id="s_fp" type="number" step="0.1" min="0" max="1" value="${s.fp}">
+ <label>Память бота: сколько последних сообщений уходит модели (больше = помнит дольше, но дороже и медленнее)</label><select id="s_ctx">${[30,60,100,150,250].map(n=>`<option value="${n}" ${(s.ctx||60)===n?'selected':''}>${n} сообщений${n===60?' (по умолчанию)':''}</option>`).join('')}</select>
+  <label>Штраф за повторы (0 = выкл; как было раньше: 0.3)</label><input id="s_fp" type="number" step="0.1" min="0" max="1" value="${s.fp}">
  <button class="btn w" onclick="saveSet()">💾 Сохранить</button></div>
  <div class="card"><h3 style="margin-top:0">Данные</h3><button class="btn sec w" onclick="exp()">⬇️ Скачать резервную копию (JSON)</button>
  <label class="btn sec w">⬆️ Восстановить из файла<input type="file" accept=".json,application/json" hidden onchange="imp(this)"></label></div>`}
 function provCh(){$('#s_model').innerHTML=PM[$('#s_prov').value].map(m=>`<option>${m}</option>`).join('')}
-function saveSet(){S.set={key:$('#s_key').value.trim(),prov:$('#s_prov').value,model:$('#s_model').value,custom:$('#s_custom').value.trim(),post:$('#s_post').checked,pre:$('#s_pre').checked,pi:$('#s_pi').value.trim(),v2:3,temp:parseFloat($('#s_temp').value)||0.9,fp:Math.max(0,parseFloat($('#s_fp').value)||0)};const ok=save();render();ok?toast('Сохранено ✓',1):toast('Настройки сохранены, но хранилище переполнено: скачай резервную копию и удали старые чаты')}
+function saveSet(){S.set={key:$('#s_key').value.trim(),prov:$('#s_prov').value,model:$('#s_model').value,custom:$('#s_custom').value.trim(),post:$('#s_post').checked,pre:$('#s_pre').checked,pi:$('#s_pi').value.trim(),v2:3,temp:parseFloat($('#s_temp').value)||0.9,fp:Math.max(0,parseFloat($('#s_fp').value)||0),ctx:parseInt($('#s_ctx').value)||60};const ok=save();render();ok?toast('Сохранено ✓',1):toast('Настройки сохранены, но хранилище переполнено: скачай резервную копию и удали старые чаты')}
 function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='lybad-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove()}
 function imp(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.chars||!d.chats||!d.personas)throw 0;ask('Заменить все текущие данные данными из файла?',()=>{S=d;norm();save();render();toast('Данные восстановлены ✓',1)})}catch(e){toast('Файл не похож на резервную копию LybaD')}};r.readAsText(f);inp.value=''}
 
@@ -225,7 +331,7 @@ function personaModal(){const ch=S.chats[CID];
  S.personas.map(x=>`<div class="card ${cp&&cp.id===x.id?'act':''}" style="cursor:pointer" onclick="setChatPers('${x.id}')"><div class="item">${av(x.ava,x.name)}<div class="inf"><div class="nm">${esc(x.name)}${cp&&cp.id===x.id?'<span class="badge">● В ЧАТЕ</span>':''}</div><div class="sm">${esc((x.desc||'').slice(0,80))}</div></div></div></div>`).join('')+
  `<div class="row" style="margin-top:10px"><button class="btn sec" onclick="closeModal()">Закрыть</button></div>`)}
 function setChatPers(id){S.chats[CID].pid=id;save();closeModal();toast('Персона привязана к этому чату ✓',1)}
-$('#cp').onclick=personaModal;
+$('#cp').onclick=personaModal;$('#cn').onclick=newStory;
 function stars(){const r=S.chats[CID].rate||0;$('#stars').innerHTML=[1,2,3,4,5].map(i=>`<span onclick="rate(${i})" style="cursor:pointer;font-size:19px;padding:0 2px;color:${i<=r?'#ffb300':'#555'}">★</span>`).join('')}
 function rate(i){const ch=S.chats[CID];ch.rate=ch.rate===i?0:i;save();stars()}
 const down=()=>{const m=$('#msgs');m.scrollTop=m.scrollHeight};
@@ -292,7 +398,7 @@ const PI_DEF="[Указание для этого ответа, не цитир�
 /* сборка массива messages: system -> история -> инструкция В САМОМ КОНЦЕ -> префилл. Ничего из этого не пишется в чат и в localStorage */
 function buildMessages(c,ch,msg,safe){
  const i=msg?ch.msgs.indexOf(msg):-1,end=i>=0?i:ch.msgs.length;
- const out=[{role:'system',content:sys(c)},...ch.msgs.slice(0,end).slice(-60).map(m=>({role:m.role,content:mac(m.content,c)}))];
+ const out=[{role:'system',content:sys(c)},...ch.msgs.slice(0,end).slice(-(S.set.ctx||60)).map(m=>({role:m.role,content:mac(m.content,c)}))];
  if(S.set.post){const t=mac(S.set.pi||PI_DEF,c),l=out[out.length-1];if(l.role==='user')l.content+='\n\n'+t;else out.push({role:'user',content:t})}
  if(S.set.pre&&!safe)out.push({role:'assistant',content:'*'});
  return out}
@@ -322,7 +428,7 @@ async function gen(target){
    toast('API не принял system в конце или префилл — ушло в безопасном режиме',1)}
  }catch(e){if(e.name!=='AbortError')toast(e.message)}
  if(!msg.content.trim()){if(prev){msg.vers.pop();msg.vi=prev.vi;msg.content=prev.content}else ch.msgs=ch.msgs.filter(m=>m!==msg)}
- busy=false;ctrl=null;ch.upd=Date.now();save();if(CID)renderChat()}
+ busy=false;ctrl=null;ch.upd=Date.now();save();if(CID)renderChat();autoSumm(c.id)}
 function send(){if(busy){if(ctrl)ctrl.abort();return}
  const t=$('#ti').value.trim();if(!t)return;
  S.chats[CID].msgs.push({id:uid(),role:'user',content:t});S.chats[CID].upd=Date.now();$('#ti').value='';$('#ti').style.height='';save();gen()}
@@ -342,6 +448,27 @@ function memModal(){const ch=S.chats[CID];
  <button class="btn sec w" onclick="closeModal()">Закрыть</button>`)}
 function memDel(i){S.chats[CID].mem.splice(i,1);save();memModal();renderChat()}
 function memAdd(){const v=$('#mn').value.trim();if(!v)return;S.chats[CID].mem.push({id:uid(),text:v});save();memModal()}
+/*AUTO-START*/
+/* Авто-пересказ: каждые AUTO_N новых сообщений старый кусок сжимается в запись памяти сюжета (📌) */
+const AUTO_N=250,AUTO_BLK=125,sumRun=new Set(),sumFail={};
+async function autoSumm(id){
+ const c=S.chars.find(x=>x.id===id),ch=S.chats[id];
+ if(!c||!ch||sumRun.has(id)||Date.now()-(sumFail[id]||0)<60000)return;
+ ch.sumAt=Math.min(ch.sumAt||0,ch.msgs.length);            /* сколько сообщений уже сжато */
+ if(ch.msgs.length-ch.sumAt<AUTO_N)return;
+ const from=ch.sumAt,to=from+AUTO_N,p=S.personas.find(x=>x.id===(ch.pid||S.pid)),un=p?p.name:'Пользователь';
+ sumRun.add(id);
+ try{const parts=[];
+  for(let i=from;i<to;i+=AUTO_BLK){
+   const t=ch.msgs.slice(i,Math.min(i+AUTO_BLK,to)).map(m=>(m.role==='user'?un:c.name)+': '+m.content.slice(0,900)).join('\n');
+   const r=await api([{role:'system',content:'Ты внимательный редактор, который кратко пересказывает сюжет ролевой игры.'},{role:'user',content:'Перескажи ключевые события этого фрагмента в 6–8 пунктах (каждый с новой строки, начиная с "- "). Обязательно отметь: где происходит действие, как изменились отношения героев, важные обещания, решения, травмы и раскрытые тайны. Только пересказ, без вступлений.\n\n'+t}],undefined,undefined,{temperature:.3,frequency_penalty:undefined});
+   if(!r||!r.trim())throw new Error('пустой пересказ');
+   parts.push(r.trim())}
+  ch.mem.push({id:uid(),auto:1,text:'Авто-пересказ (сообщения '+(from+1)+'–'+to+'):\n'+parts.join('\n')});
+  ch.sumAt=to;save();toast('📌 Авто-пересказ сохранён в память сюжета',1)}
+ catch(e){sumFail[id]=Date.now()}                              /* не вышло: повторим позже, ничего не теряется */
+ finally{sumRun.delete(id)}}
+/*AUTO-END*/
 async function summ(){const c=cur(),ch=S.chats[CID],p=pers();
  const t=ch.msgs.slice(-60).map(m=>(m.role==='user'?(p?p.name:'Пользователь'):c.name)+': '+m.content).join('\n');
  if(!t)return toast('В чате пока нет сообщений');
@@ -350,4 +477,6 @@ async function summ(){const c=cur(),ch=S.chats[CID],p=pers();
  ch.mem.push({id:uid(),text:'Авто-пересказ:\n'+r.trim()});save();memModal();toast('Пересказ сохранён в память ✓',1)}
  catch(e){toast(e.message);b.textContent='🗜 Сжать старую историю (Авто-пересказ)';b.disabled=false}}
 render();
+if(idbOk){idbGet().then(d=>{if(d&&d.chars&&(d.ts||0)>(S.ts||0)){S=d;norm();render()}else if(!d)idbSet(S).catch(()=>{idbOk=false})}).catch(()=>{idbOk=false});
+ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}
 </script></body></html>

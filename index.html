@@ -306,15 +306,16 @@ function vSettings(){const s=S.set;
  <label>Или своя модель (приоритетнее списка)</label><input id="s_custom" value="${esc(s.custom)}" placeholder="vendor/model">
  <label style="display:flex;gap:10px;align-items:center;color:var(--tx);margin-top:14px"><input type="checkbox" id="s_post" ${s.post?'checked':''} style="width:auto"> Инструкция в конце последнего сообщения (бот действует первым)</label>
  <label style="display:flex;gap:10px;align-items:center;color:var(--tx)"><input type="checkbox" id="s_pre" ${s.pre?'checked':''} style="width:auto"> Префилл: ответ начинается с «*» (выключи, если API ругается)</label>
+  <label style="display:flex;gap:10px;align-items:center;color:var(--tx)"><input type="checkbox" id="s_clean" ${s.clean===false?'':'checked'} style="width:auto"> 🧹 Фильтр: убирать из ответа слова и реакции за {{user}} (второй запрос к модели, ответ чуть дольше)</label>
  <label>Текст инструкции (пусто = стандартная; можно {{char}} и {{user}})</label><textarea id="s_pi" style="min-height:120px" placeholder="${esc(PI_DEF)}">${esc(s.pi)}</textarea>
  <label>Температура (0.5–1.0, ниже = грамотнее и послушнее; как было раньше: 0.9)</label><input id="s_temp" type="number" step="0.05" min="0.3" max="1.2" value="${s.temp}">
  <label>Память бота: сколько последних сообщений уходит модели (больше = помнит дольше, но дороже и медленнее)</label><select id="s_ctx">${[30,60,100,150,250].map(n=>`<option value="${n}" ${(s.ctx||60)===n?'selected':''}>${n} сообщений${n===60?' (по умолчанию)':''}</option>`).join('')}</select>
   <label>Штраф за повторы (0 = выкл; как было раньше: 0.3)</label><input id="s_fp" type="number" step="0.1" min="0" max="1" value="${s.fp}">
- <div class="sm" style="white-space:normal;margin-top:10px">Версия сайта: 2026-12-15 · v7</div><button class="btn w" onclick="saveSet()">💾 Сохранить</button></div>
+ <div class="sm" style="white-space:normal;margin-top:10px">Версия сайта: 2026-12-16 · v10</div><button class="btn w" onclick="saveSet()">💾 Сохранить</button></div>
  <div class="card"><h3 style="margin-top:0">Данные</h3><button class="btn sec w" onclick="exp()">⬇️ Скачать резервную копию (JSON)</button>
  <label class="btn sec w">⬆️ Восстановить из файла<input type="file" accept=".json,application/json" hidden onchange="imp(this)"></label></div>`}
 function provCh(){$('#s_model').innerHTML=PM[$('#s_prov').value].map(m=>`<option>${m}</option>`).join('')}
-function saveSet(){S.set={key:$('#s_key').value.trim(),prov:$('#s_prov').value,model:$('#s_model').value,custom:$('#s_custom').value.trim(),post:$('#s_post').checked,pre:$('#s_pre').checked,pi:$('#s_pi').value.trim(),v2:3,temp:parseFloat($('#s_temp').value)||0.9,fp:Math.max(0,parseFloat($('#s_fp').value)||0),ctx:parseInt($('#s_ctx').value)||60};const ok=save();render();ok?toast('Сохранено ✓',1):toast('Настройки сохранены, но хранилище переполнено: скачай резервную копию и удали старые чаты')}
+function saveSet(){S.set={key:$('#s_key').value.trim(),prov:$('#s_prov').value,model:$('#s_model').value,custom:$('#s_custom').value.trim(),post:$('#s_post').checked,pre:$('#s_pre').checked,pi:$('#s_pi').value.trim(),v2:3,temp:parseFloat($('#s_temp').value)||0.9,fp:Math.max(0,parseFloat($('#s_fp').value)||0),ctx:parseInt($('#s_ctx').value)||60,clean:$('#s_clean').checked};const ok=save();render();ok?toast('Сохранено ✓',1):toast('Настройки сохранены, но хранилище переполнено: скачай резервную копию и удали старые чаты')}
 function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='lybad-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove()}
 function imp(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.chars||!d.chats||!d.personas)throw 0;ask('Заменить все текущие данные данными из файла?',()=>{S=d;norm();save();render();toast('Данные восстановлены ✓',1)})}catch(e){toast('Файл не похож на резервную копию LybaD')}};r.readAsText(f);inp.value=''}
 
@@ -372,9 +373,10 @@ const ENGINE=`Ты — профессиональный соавтор исто�
 
 ЧТО ЗАПРЕЩЕНО ПИСАТЬ ЗА {{user}}:
 — Её слова, мысли, чувства, желания, согласие и отказ, решения, жесты, движения и позы.
-— Реакции её тела: дыхание, дрожь, возбуждение, влажность, стон, румянец, «её тело отозвалось» и всё подобное. Это решает только игрок.
+— Реакции её тела и лица: дыхание, дрожь, мурашки по коже, озноб, сердцебиение, румянец, бледность, слёзы, взгляд, стон, возбуждение, влажность, «вздрогнула», «замерла», «её тело отозвалось» и всё подобное. Если в тексте оказываются слова вроде «по коже побежали мурашки» про {{user}}, это ошибка. Это решает только игрок.
 — {{char}} описывает только своё: свои действия, ощущения, мысли, слова, то, что он делает руками, голосом и телом, и то, что видит снаружи в мире. Что она чувствует и как отвечает, он не утверждает: он может ждать, давить, провоцировать, но её ответ остаётся пустым местом для игрока.
 — Плохо: «Она выдохнула и сама подалась к нему». Хорошо: «Он перехватил её запястье и прижал к стене, не отводя взгляда».
+— Плохо: «…чувствуя, как её тело вздрагивает под его рукой», «она осталась стоять, дрожа от страха». Он не знает и не утверждает, что чувствует она. Хорошо: «Его пальцы сомкнулись на её запястье, и он выждал, глядя ей в лицо». На этом ход {{char}} заканчивается, дальше отвечает {{user}}.
 
 ХАРАКТЕР:
 — Всегда оставайся в роли {{char}}. Реагируй из его психологии, мотивов и слабостей, даже если он жесток, эгоистичен или ошибается. Не морализируй, не выходи из роли, не сглаживай углы.
@@ -440,12 +442,40 @@ function promptModal(){const c=cur(),ch=S.chats[CID],p=pers(),m=buildMessages(c,
  modal(`<h3>🔍 Что уходит в API</h3><div style="line-height:1.9">${chk.map(([t,ok])=>(ok?'✅ ':'❌ ')+esc(t)).join('<br>')}<br>${mid?'✅':'⬜'} Инструкция в конце запроса<br>${pre?'✅':'⬜'} Префилл «*»<br><span class="sm" style="white-space:normal">Сообщений: ${m.length} · system: ${sy.length} симв.</span></div>
  <label>Весь запрос целиком</label><textarea readonly style="min-height:300px;font-size:12px">${esc(m.map(x=>'['+x.role.toUpperCase()+']\n'+x.content).join('\n\n--------\n\n'))}</textarea>
  <button class="btn sec w" onclick="memModal()">← Назад</button>`)}
+/*CLEAN-START*/
+/* Фильтр v2: модель НЕ переписывает текст, а возвращает список точных фрагментов, где описана {{user}}, и чем их заменить.
+   Код сам вырезает эти куски из оригинала, всё остальное остаётся слово в слово. Если что-то подозрительно, ответ не трогается. */
+function parseArr(t){t=String(t||'').replace(/```json|```/gi,'');const i=t.indexOf('['),j=t.lastIndexOf(']');
+ if(i<0||j<=i)return null;try{const a=JSON.parse(t.slice(i,j+1));return Array.isArray(a)?a:null}catch(e){return null}}
+function applyFixes(orig,fixes){
+ let t=orig,n=0,cut=0;
+ for(const f of fixes){
+  if(!f||typeof f.find!=='string')continue;
+  const fd=f.find,rp=typeof f.replace==='string'?f.replace:'';
+  if(fd.length<2||!t.includes(fd))continue;
+  t=t.replace(fd,()=>rp);n++;cut+=fd.length-rp.length}
+ if(!n||cut>orig.length*.4)return null;                       /* нечего менять или вырезано слишком много */
+ t=t.replace(/\*\s*\*/g,' ').replace(/[ \t]{2,}/g,' ').replace(/\s+([,.;!?:])/g,'$1').replace(/([,;:])\s*([.!?])/g,'$2').replace(/,\s*,/g,',').replace(/\n[ \t]+/g,'\n');
+ return t.trim().length<orig.length*.5?null:{text:t.trim(),n}}
+async function cleanReply(c,ch,msg){
+ const orig=msg.content,p=S.personas.find(x=>x.id===(ch.pid||S.pid)),un=p?p.name:'игрок';
+ if(!orig||orig.length<80)return;
+ const sm='Ты редактор-фильтр ролевых текстов. Найди в тексте фрагменты, где автор пишет за игрока «'+un+'» ({{user}}): её реплики, мысли, чувства, желания, согласие, отказ, сопротивление, решения, её собственные жесты и позы, реакции её тела и лица (дыхание, дрожь, мурашки, озноб, сердцебиение, румянец, бледность, слёзы, стон, возбуждение, влажность, зрачки, взгляд, «вздрогнула», «замерла», «подалась», «тело отозвалось», «чувствуя, как её тело...», «она осталась стоять, дрожа»). Действия самого персонажа «'+c.name+'» (хватает, прижимает, говорит ей, что-то делает с ней) и других героев НЕ трогай: его слова и действия остаются. Верни ТОЛЬКО JSON-массив объектов {"find":"точная цитата из текста слово в слово","replace":"чем заменить"}. replace пусть будет пустой строкой, если фрагмент можно просто удалить, или очень короткой правкой без реакции игрока, чтобы предложение осталось грамотным. Цитаты должны совпадать с текстом буква в букву и быть как можно короче. Если таких фрагментов нет, верни [].';
+ try{const r=await api([{role:'system',content:sm},{role:'user',content:orig}],null,undefined,{temperature:.1,frequency_penalty:undefined});
+  const arr=parseArr(r);
+  if(!arr){return}
+  if(!arr.length){toast('🧹 Проверено: чисто',1);return}
+  const res=applyFixes(orig,arr);
+  if(!res)return;
+  msg.content=res.text;if(msg.vers)msg.vers[msg.vi]=res.text;toast('🧹 Убрано мест, где бот писал за тебя: '+res.n,1)}
+ catch(e){/* фильтр не сработал: оставляем исходный ответ */}}
+/*CLEAN-END*/
 async function gen(target){
  if(busy)return;const c=cur(),ch=S.chats[CID];busy=true;let msg,prev=null;
  if(target){msg=target;if(!msg.vers){msg.vers=[msg.content];msg.vi=0}prev={content:msg.content,vi:msg.vi};msg.vers.push('');msg.vi=msg.vers.length-1;msg.content=''}
  else{msg={id:uid(),role:'assistant',content:''};ch.msgs.push(msg)}
  renderChat();
- ctrl=new AbortController();
+ ctrl=new AbortController();let aborted=false;
  const cb=pre=>t=>{const x=fixPre(t,pre);msg.content=x;if(msg.vers)msg.vers[msg.vi]=x;upd(msg)};
  try{
   try{await api(buildMessages(c,ch,msg,false),cb(!!S.set.pre),ctrl.signal)}
@@ -453,7 +483,8 @@ async function gen(target){
    msg.content='';if(msg.vers)msg.vers[msg.vi]='';
    await api(buildMessages(c,ch,msg,true),cb(false),ctrl.signal);
    toast('API не принял system в конце или префилл — ушло в безопасном режиме',1)}
- }catch(e){if(e.name!=='AbortError')toast(e.message)}
+ }catch(e){if(e.name!=='AbortError')toast(e.message);else aborted=true}
+ if(msg.content.trim()&&!aborted&&S.set.clean!==false){toast('🧹 Проверяю ответ...',1);await cleanReply(c,ch,msg)}
  if(!msg.content.trim()){if(prev){msg.vers.pop();msg.vi=prev.vi;msg.content=prev.content}else ch.msgs=ch.msgs.filter(m=>m!==msg)}
  busy=false;ctrl=null;ch.upd=Date.now();save();if(CID)renderChat();autoSumm(c.id)}
 function send(){if(busy){if(ctrl)ctrl.abort();return}

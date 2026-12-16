@@ -311,7 +311,7 @@ function vSettings(){const s=S.set;
  <label>Температура (0.5–1.0, ниже = грамотнее и послушнее; как было раньше: 0.9)</label><input id="s_temp" type="number" step="0.05" min="0.3" max="1.2" value="${s.temp}">
  <label>Память бота: сколько последних сообщений уходит модели (больше = помнит дольше, но дороже и медленнее)</label><select id="s_ctx">${[30,60,100,150,250].map(n=>`<option value="${n}" ${(s.ctx||60)===n?'selected':''}>${n} сообщений${n===60?' (по умолчанию)':''}</option>`).join('')}</select>
   <label>Штраф за повторы (0 = выкл; как было раньше: 0.3)</label><input id="s_fp" type="number" step="0.1" min="0" max="1" value="${s.fp}">
- <div class="sm" style="white-space:normal;margin-top:10px">Версия сайта: 2026-12-16 · v10</div><button class="btn w" onclick="saveSet()">💾 Сохранить</button></div>
+ <div class="sm" style="white-space:normal;margin-top:10px">Версия сайта: 2026-12-16 · v11</div><button class="btn w" onclick="saveSet()">💾 Сохранить</button></div>
  <div class="card"><h3 style="margin-top:0">Данные</h3><button class="btn sec w" onclick="exp()">⬇️ Скачать резервную копию (JSON)</button>
  <label class="btn sec w">⬆️ Восстановить из файла<input type="file" accept=".json,application/json" hidden onchange="imp(this)"></label></div>`}
 function provCh(){$('#s_model').innerHTML=PM[$('#s_prov').value].map(m=>`<option>${m}</option>`).join('')}
@@ -369,7 +369,7 @@ const ENGINE=`Ты — профессиональный соавтор исто�
 — {{char}} действует решительно и сам: хватает, прижимает, сокращает дистанцию, приказывает, давит словом и телом, принимает собственные решения. Не топчись на месте и не растягивай подготовку на много ходов.
 
 НЕ СПРАШИВАЙ РАЗРЕШЕНИЯ:
-— ЗАПРЕЩЕНО спрашивать «можно?», «ты хочешь?», «ты уверена?», «ты не против?», «что ты чувствуешь?» и любые просьбы о подтверждении. Не извиняйся за свои действия, не оговаривай их и не останавливай сцену, чтобы спросить. {{char}} действует по своему характеру, а реагирует {{user}} сама в своём ходе.
+— ЗАПРЕЩЕНО спрашивать «можно?», «ты хочешь?», «ты уверена?», «ты не против?», «что ты чувствуешь?» и любые просьбы о подтверждении. Также не требуй от {{user}} произнести нужные слова («скажи, что хочешь этого», «попроси меня») и не диктуй, что ей ответить: действуй, а её слова ты узнаешь из её хода. Не извиняйся за свои действия, не оговаривай их и не останавливай сцену, чтобы спросить. {{char}} действует по своему характеру, а реагирует {{user}} сама в своём ходе.
 
 ЧТО ЗАПРЕЩЕНО ПИСАТЬ ЗА {{user}}:
 — Её слова, мысли, чувства, желания, согласие и отказ, решения, жесты, движения и позы.
@@ -422,7 +422,7 @@ async function api(messages,onTok,signal,opt){
  for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});const ls=buf.split('\n');buf=ls.pop();
  for(const l of ls){if(!l.startsWith('data:'))continue;const d=l.slice(5).trim();if(d==='[DONE]')continue;try{const t=JSON.parse(d).choices[0].delta.content;if(t){full+=t;onTok(full)}}catch(e){}}}
  return full}
-const PI_DEF="[Указание для этого ответа, не цитируй и не пересказывай его: сначала покажи последствия последнего действия и слов {{user}} (они уже произошли, их нельзя отменять, игнорировать и перехватывать), затем {{char}} совершает конкретное физическое действие, сам тянет сцену к близости (касается, сокращает дистанцию, соблазняет, давит) и двигает её на следующий шаг, не повторяя прежние угрозы и реплики, а выполняя их. Не заканчивай вопросом к {{user}} и не спрашивай разрешения. Не пиши за {{user}} её слова, чувства, желания и реакции тела. Пиши только по-русски и только от лица {{char}}.]";
+const PI_DEF="[Указание для этого ответа, не цитируй и не пересказывай его: сначала покажи последствия последнего действия и слов {{user}} (они уже произошли, их нельзя отменять, игнорировать и перехватывать), затем {{char}} совершает конкретное физическое действие, сам тянет сцену к близости (касается, сокращает дистанцию, соблазняет, давит) и двигает её на следующий шаг, не повторяя прежние угрозы и реплики, а выполняя их. Не заканчивай вопросом к {{user}}, не спрашивай разрешения и не требуй от неё сказать, что она хочет. Не пиши за {{user}} её слова, чувства, желания и реакции тела. Пиши только по-русски и только от лица {{char}}.]";
 /* сборка массива messages: system -> история -> инструкция В САМОМ КОНЦЕ -> префилл. Ничего из этого не пишется в чат и в localStorage */
 const PI_FACT=' Действия и слова {{user}} из её последнего сообщения уже произошли: не отменяй, не перехватывай и не блокируй их, сначала покажи их последствия.';
 function buildMessages(c,ch,msg,safe){
@@ -461,14 +461,18 @@ async function cleanReply(c,ch,msg){
  const orig=msg.content,p=S.personas.find(x=>x.id===(ch.pid||S.pid)),un=p?p.name:'игрок';
  if(!orig||orig.length<80)return;
  const sm='Ты редактор-фильтр ролевых текстов. Найди в тексте фрагменты, где автор пишет за игрока «'+un+'» ({{user}}): её реплики, мысли, чувства, желания, согласие, отказ, сопротивление, решения, её собственные жесты и позы, реакции её тела и лица (дыхание, дрожь, мурашки, озноб, сердцебиение, румянец, бледность, слёзы, стон, возбуждение, влажность, зрачки, взгляд, «вздрогнула», «замерла», «подалась», «тело отозвалось», «чувствуя, как её тело...», «она осталась стоять, дрожа»). Действия самого персонажа «'+c.name+'» (хватает, прижимает, говорит ей, что-то делает с ней) и других героев НЕ трогай: его слова и действия остаются. Верни ТОЛЬКО JSON-массив объектов {"find":"точная цитата из текста слово в слово","replace":"чем заменить"}. replace пусть будет пустой строкой, если фрагмент можно просто удалить, или очень короткой правкой без реакции игрока, чтобы предложение осталось грамотным. Цитаты должны совпадать с текстом буква в букву и быть как можно короче. Если таких фрагментов нет, верни [].';
- try{const r=await api([{role:'system',content:sm},{role:'user',content:orig}],null,undefined,{temperature:.1,frequency_penalty:undefined});
+ const ac=new AbortController(),to=setTimeout(()=>ac.abort(),30000);
+ try{const r=await api([{role:'system',content:sm},{role:'user',content:orig}],null,ac.signal,{temperature:.1,frequency_penalty:undefined});
   const arr=parseArr(r);
   if(!arr){return}
   if(!arr.length){toast('🧹 Проверено: чисто',1);return}
   const res=applyFixes(orig,arr);
   if(!res)return;
-  msg.content=res.text;if(msg.vers)msg.vers[msg.vi]=res.text;toast('🧹 Убрано мест, где бот писал за тебя: '+res.n,1)}
- catch(e){/* фильтр не сработал: оставляем исходный ответ */}}
+  if(msg.content!==orig)return;                                   /* ответ уже изменили или перегенерировали */
+  msg.content=res.text;if(msg.vers)msg.vers[msg.vi]=res.text;save();try{upd(msg)}catch(e){}
+  toast('🧹 Убрано мест, где бот писал за тебя: '+res.n,1)}
+ catch(e){/* фильтр не сработал или завис: оставляем исходный ответ */}
+ finally{clearTimeout(to)}}
 /*CLEAN-END*/
 async function gen(target){
  if(busy)return;const c=cur(),ch=S.chats[CID];busy=true;let msg,prev=null;
@@ -484,9 +488,10 @@ async function gen(target){
    await api(buildMessages(c,ch,msg,true),cb(false),ctrl.signal);
    toast('API не принял system в конце или префилл — ушло в безопасном режиме',1)}
  }catch(e){if(e.name!=='AbortError')toast(e.message);else aborted=true}
- if(msg.content.trim()&&!aborted&&S.set.clean!==false){toast('🧹 Проверяю ответ...',1);await cleanReply(c,ch,msg)}
  if(!msg.content.trim()){if(prev){msg.vers.pop();msg.vi=prev.vi;msg.content=prev.content}else ch.msgs=ch.msgs.filter(m=>m!==msg)}
- busy=false;ctrl=null;ch.upd=Date.now();save();if(CID)renderChat();autoSumm(c.id)}
+ busy=false;ctrl=null;ch.upd=Date.now();save();if(CID)renderChat();
+ if(msg.content.trim()&&!aborted&&S.set.clean!==false)cleanReply(c,ch,msg);   /* в фоне, регенерация и отправка не блокируются */
+ autoSumm(c.id)}
 function send(){if(busy){if(ctrl)ctrl.abort();return}
  const t=$('#ti').value.trim();if(!t)return;
  S.chats[CID].msgs.push({id:uid(),role:'user',content:t});S.chats[CID].upd=Date.now();$('#ti').value='';$('#ti').style.height='';save();gen()}

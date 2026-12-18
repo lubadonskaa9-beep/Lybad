@@ -367,7 +367,7 @@ function vSettings(){const s=S.set;
  <label>Температура (0.5–1.0, ниже = грамотнее и послушнее; как было раньше: 0.9)</label><input id="s_temp" type="number" step="0.05" min="0.3" max="1.2" value="${s.temp}">
  <label>Память бота: сколько последних сообщений уходит модели (больше = помнит дольше, но дороже и медленнее)</label><select id="s_ctx">${[30,60,100,150,250].map(n=>`<option value="${n}" ${(s.ctx||60)===n?'selected':''}>${n} сообщений${n===60?' (по умолчанию)':''}</option>`).join('')}</select>
   <label>Штраф за повторы (0 = выкл; как было раньше: 0.3)</label><input id="s_fp" type="number" step="0.1" min="0" max="1" value="${s.fp}">
- <div class="sm" style="white-space:normal;margin-top:10px">Версия сайта: 2026-12-19 · v7.2</div><button class="btn w" onclick="saveSet()">💾 Сохранить</button></div>
+ <div class="sm" style="white-space:normal;margin-top:10px">Версия сайта: 2026-12-19 · v7.3</div><button class="btn w" onclick="saveSet()">💾 Сохранить</button></div>
  <div class="card"><h3 style="margin-top:0">Данные</h3><button class="btn sec w" onclick="exp()">⬇️ Скачать резервную копию (JSON)</button>
  <label class="btn sec w">⬆️ Восстановить из файла<input type="file" accept=".json,application/json" hidden onchange="imp(this)"></label></div>`}
 function provCh(){$('#s_model').innerHTML=PM[$('#s_prov').value].map(m=>`<option>${m}</option>`).join('')}
@@ -458,16 +458,16 @@ const ENGINE=`Ты — профессиональный соавтор исто�
 — 2–4 абзаца на ход, если сцена не требует иного.`;
 /* ===== Сюжет и темп: регулировка, сколько сюжета и сколько близости ===== */
 const PACE_SYS={
- story:"ТЕМП СЮЖЕТА (важнее правил про близость выше): сейчас приоритет сюжета. Двигай события, конфликт, интригу, диалоги, погоню, расследование и мир вокруг. {{char}} остаётся в характере и сохраняет напряжение между героями, но близость не форсирует: не превращай каждую сцену в интим и держи её на взглядах, словах и прикосновениях, пока {{user}} сама явно не ведёт к близости. Не повторяй одну и ту же сцену.",
- balance:"ТЕМП СЮЖЕТА (важнее правил про близость выше): чередуй сюжет и близость. Между откровенными сценами обязательно двигай историю: события, решения, последствия, разговоры, новые обстоятельства. Близость возникает, когда этого требует сцена и {{user}} отвечает на неё, а не в каждом ходе.",
+ story:"ТЕМП СЮЖЕТА (важнее правил про близость выше): сейчас приоритет сюжета. Двигай события, конфликт, интригу, диалоги, погоню, расследование и мир вокруг. {{char}} остаётся в характере и сохраняет напряжение между героями, но близость не форсирует: не превращай каждую сцену в интим и держи её на взглядах, словах и прикосновениях, пока {{user}} сама явно не ведёт к близости. Не повторяй одну и ту же сцену."+" Характер, тон и жёсткость {{char}} остаются прежними: не смягчай героя, не добавляй цензуры и не делай сцены пресными. Меняется только то, что именно происходит в сцене.",
+ balance:"ТЕМП СЮЖЕТА (важнее правил про близость выше): чередуй сюжет и близость. Между откровенными сценами обязательно двигай историю: события, решения, последствия, разговоры, новые обстоятельства. Близость возникает, когда этого требует сцена и {{user}} отвечает на неё, а не в каждом ходе."+" Характер, тон и жёсткость {{char}} остаются прежними: не смягчай героя, не добавляй цензуры и не делай сцены пресными. Меняется только то, что именно происходит в сцене.",
  passion:""};
 const PI_PACE={
- story:" Это важнее предыдущего про близость: сейчас приоритет сюжета. Двигай события и конфликт, близость не форсируй.",
- balance:" Это важнее предыдущего про близость: не превращай каждый ход в близость, двигай сюжет, а близость допускай, когда этого требует сцена.",
+ story:" Это важнее предыдущего про близость: сейчас приоритет сюжета. Двигай события и конфликт, близость не форсируй. Герой остаётся в характере, тон не смягчай.",
+ balance:" Это важнее предыдущего про близость: не превращай каждый ход в близость, двигай сюжет, а близость допускай, когда этого требует сцена. Герой остаётся в характере, тон не смягчай.",
  passion:""};
-function storyModal(){const ch=S.chats[CID],pc=ch.pace||'balance';
+function storyModal(){const ch=S.chats[CID],pc=ch.pace||'passion';
  const B=(k,t,d)=>`<button class="btn ${pc===k?'':'sec'} w" style="margin-bottom:6px;text-align:left" onclick="setPace('${k}')">${t}<div class="sm" style="white-space:normal">${d}</div></button>`;
- modal(`<h3>🎬 Сюжет и темп</h3>`+B('story','📖 Сюжет','больше событий, интриги и диалогов, близость не форсируется')+B('balance','⚖️ Баланс','сюжет и близость чередуются (по умолчанию)')+B('passion','🔥 Страсть','близость чаще и быстрее')+
+ modal(`<h3>🎬 Сюжет и темп</h3>`+B('story','📖 Сюжет','больше событий, интриги и диалогов, близость не форсируется')+B('balance','⚖️ Баланс','сюжет и близость чередуются')+B('passion','🔥 Страсть','как раньше: без ограничений, близость чаще и быстрее (по умолчанию)')+
  `<label>Куда вести сюжет (заметка для бота)</label><textarea id="n_note" placeholder="Например: сейчас они ищут пропавший груз, до конца главы близости нет">${esc(ch.note||'')}</textarea><div class="row" style="margin-top:10px"><button class="btn" onclick="saveNote()">💾 Сохранить заметку</button><button class="btn sec" onclick="closeModal()">Закрыть</button></div>`)}
 function setPace(k){S.chats[CID].pace=k;save();storyModal();toast('Темп изменён ✓',1)}
 function saveNote(){S.chats[CID].note=$('#n_note').value.trim();save();closeModal();toast('Заметка сохранена ✓',1)}
@@ -478,7 +478,7 @@ function sys(c){const p=pers(),ch=S.chats[c.id];
  if(p)s+=`## Персона пользователя — это {{user}}, с кем сейчас играет {{char}}\nИмя: ${p.name}. {{char}} знает это имя и называет {{user}} им (или по-своему, как велит характер). Ниже — внешность и характер {{user}}: {{char}} видит и учитывает их в каждой сцене.\n${(p.desc||'').slice(0,2000)}\n\n`;
  if(ch.mem.length)s+='## Память сюжета (важные факты, помни их всегда)\n'+ch.mem.map(m=>'- '+m.text).join('\n')+'\n\n';
  if(ch.note)s+='## Заметка автора: что сейчас происходит и куда вести сюжет (следуй этому)\n'+ch.note+'\n\n';
- s+=PACE_SYS[ch.pace||'balance'];
+ s+=PACE_SYS[ch.pace||'passion'];
  return mac(s,c)}
 const mac=(t,c)=>{const p=pers();return String(t).replace(/\{\{char\}\}/gi,()=>c.name).replace(/\{\{user\}\}/gi,()=>p?p.name:'Пользователь')};
 async function api(messages,onTok,signal,opt){
@@ -501,7 +501,7 @@ const PI_FACT=' Действия и слова {{user}} из её последн
 function buildMessages(c,ch,msg,safe){
  const i=msg?ch.msgs.indexOf(msg):-1,end=i>=0?i:ch.msgs.length;
  const out=[{role:'system',content:sys(c)},...ch.msgs.slice(0,end).slice(-(S.set.ctx||60)).map(m=>({role:m.role,content:mac(m.content,c)}))];
- if(S.set.post){const t=mac((S.set.pi?S.set.pi+PI_FACT:PI_DEF)+PI_PACE[ch.pace||'balance'],c),l=out[out.length-1];if(l.role==='user')l.content+='\n\n'+t;else out.push({role:'user',content:t})}
+ if(S.set.post){const t=mac((S.set.pi?S.set.pi+PI_FACT:PI_DEF)+PI_PACE[ch.pace||'passion'],c),l=out[out.length-1];if(l.role==='user')l.content+='\n\n'+t;else out.push({role:'user',content:t})}
  if(S.set.pre&&!safe)out.push({role:'assistant',content:'*'});
  return out}
 /* если провайдер продолжил префилл, звёздочки в начале ответа не будет: возвращаем её (нечётное число * = не хватает открывающей) */

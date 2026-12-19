@@ -77,13 +77,13 @@ i.act{font-style:italic;color:var(--tx2)}
 <div id="modal"><div class="mb" id="mb"></div></div><div id="toast"></div>
 <script>
 const K='lybad_v1',$=s=>document.querySelector(s);
-const PM={polza:['openai/gpt-oss-120b','deepseek/deepseek-v4-flash','aion-labs/aion-2.0'],or:['google/gemma-3-27b-it:free','meta-llama/llama-3.3-70b-instruct:free','mistralai/mistral-small-3.1-24b-instruct:free']};
-const PN={polza:'Polza.AI',or:'OpenRouter'},CATS=['Игры','Аниме','Фильмы','Оригинальные','18+ / Без границ'];
+const PM={polza:['openai/gpt-oss-120b','deepseek/deepseek-v4-flash','aion-labs/aion-2.0'],or:['google/gemma-3-27b-it:free','meta-llama/llama-3.3-70b-instruct:free','mistralai/mistral-small-3.1-24b-instruct:free'],custom:[]};
+const PN={polza:'Polza.AI',or:'OpenRouter',custom:'Свой посредник'},CATS=['Игры','Аниме','Фильмы','Оригинальные','18+ / Без границ'];
 const URLS={polza:'https://polza.ai/api/v1/chat/completions',or:'https://openrouter.ai/api/v1/chat/completions'};
 let fcat='Все',fq='',tab='home',BT='my',PT='author',AAV=null,EC=null,EP=null,AV='',PAV='',CID=null,busy=false,ctrl=null,askFn=null;
 function load(){try{const d=JSON.parse(localStorage.getItem(K));if(d&&d.chars)return d}catch(e){}return{set:{},chars:[],personas:[],pid:null,chats:{}}}
 let S=load();const KS='lybad_set_v1';try{const t=JSON.parse(localStorage.getItem(KS));if(t&&typeof t==='object')S.set=t}catch(e){}
-function norm(){S.set=S.set||{};const s=S.set;s.key=s.key||'';s.custom=s.custom||'';if(s.post===undefined)s.post=true;if(s.pre===undefined)s.pre=false;s.pi=s.pi||'';if(s.v2!==3){s.v2=3;s.pre=false;s.post=false;s.pi='';s.temp=0.9;s.fp=0.3}if(!s.prov){s.prov=(s.key&&!s.key.startsWith('pza_'))?'or':'polza'}if(!s.model||(s.prov==='polza'&&s.model.includes(':free')))s.model=PM[s.prov][0];S.chars=S.chars||[];S.personas=S.personas||[];S.chats=S.chats||{};S.arch=S.arch||[];S.author=S.author||{name:'',bio:'',ava:''}}
+function norm(){S.set=S.set||{};const s=S.set;s.key=s.key||'';s.custom=s.custom||'';s.url=s.url||'';if(s.post===undefined)s.post=true;if(s.pre===undefined)s.pre=false;s.pi=s.pi||'';if(s.v2!==3){s.v2=3;s.pre=false;s.post=false;s.pi='';s.temp=0.9;s.fp=0.3}if(!s.prov){s.prov=(s.key&&!s.key.startsWith('pza_'))?'or':'polza'}if(!s.model||(s.prov==='polza'&&s.model.includes(':free')))s.model=PM[s.prov][0];S.chars=S.chars||[];S.personas=S.personas||[];S.chats=S.chats||{};S.arch=S.arch||[];S.author=S.author||{name:'',bio:'',ava:''}}
 norm();
 /* хранилище: localStorage (быстро, ~5 МБ) + IndexedDB (сотни МБ). При запуске берётся более свежая копия по метке S.ts */
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('lybad_db',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
@@ -300,7 +300,9 @@ function delP(id){ask('Удалить Персону?',()=>{S.personas=S.persona
 
 /* настройки */
 function vSettings(){const s=S.set;
- return `<h2>Настройки</h2><div class="card"><label>Провайдер</label><select id="s_prov" onchange="provCh()"><option value="polza" ${s.prov==='polza'?'selected':''}>Polza.AI (ключ pza_..., оплата в ₽)</option><option value="or" ${s.prov==='or'?'selected':''}>OpenRouter</option></select>
+ return `<h2>Настройки</h2><div class="card"><label>Провайдер</label><select id="s_prov" onchange="provCh()"><option value="polza" ${s.prov==='polza'?'selected':''}>Polza.AI (ключ pza_..., оплата в ₽)</option><option value="or" ${s.prov==='or'?'selected':''}>OpenRouter</option><option value="custom" ${s.prov==='custom'?'selected':''}>Свой посредник (OpenAI-совместимый)</option></select>
+ <label>Адрес API (только для «Свой посредник»)</label><input id="s_url" value="${esc(s.url)}" placeholder="https://адрес-посредника/v1" autocomplete="off">
+ <div class="sm" style="white-space:normal">Для «Свой посредник» название модели впиши ниже в поле «Или своя модель». Адрес и название берутся из документации посредника.</div>
  <label>API-ключ</label><input id="s_key" type="password" value="${esc(s.key)}" placeholder="pza_... или sk-or-v1-..." autocomplete="off">
  <label>Модель</label><select id="s_model" onchange="$('#s_custom').value=''">${PM[s.prov].map(m=>`<option ${s.model===m?'selected':''}>${m}</option>`).join('')}</select>
  <label>Или своя модель (приоритетнее списка)</label><input id="s_custom" value="${esc(s.custom)}" placeholder="vendor/model">
@@ -311,11 +313,11 @@ function vSettings(){const s=S.set;
  <label>Температура (0.5–1.0, ниже = грамотнее и послушнее; как было раньше: 0.9)</label><input id="s_temp" type="number" step="0.05" min="0.3" max="1.2" value="${s.temp}">
  <label>Память бота: сколько последних сообщений уходит модели (больше = помнит дольше, но дороже и медленнее)</label><select id="s_ctx">${[30,60,100,150,250].map(n=>`<option value="${n}" ${(s.ctx||60)===n?'selected':''}>${n} сообщений${n===60?' (по умолчанию)':''}</option>`).join('')}</select>
   <label>Штраф за повторы (0 = выкл; как было раньше: 0.3)</label><input id="s_fp" type="number" step="0.1" min="0" max="1" value="${s.fp}">
- <div class="sm" style="white-space:normal;margin-top:10px">Версия сайта: 2026-12-19 · v7.5</div><button class="btn w" onclick="saveSet()">💾 Сохранить</button></div>
+ <div class="sm" style="white-space:normal;margin-top:10px">Версия сайта: 2026-12-19 · v7.6</div><button class="btn w" onclick="saveSet()">💾 Сохранить</button></div>
  <div class="card"><h3 style="margin-top:0">Данные</h3><button class="btn sec w" onclick="exp()">⬇️ Скачать резервную копию (JSON)</button>
  <label class="btn sec w">⬆️ Восстановить из файла<input type="file" accept=".json,application/json" hidden onchange="imp(this)"></label></div>`}
 function provCh(){$('#s_model').innerHTML=PM[$('#s_prov').value].map(m=>`<option>${m}</option>`).join('')}
-function saveSet(){S.set={key:$('#s_key').value.trim(),prov:$('#s_prov').value,model:$('#s_model').value,custom:$('#s_custom').value.trim(),post:$('#s_post').checked,pre:$('#s_pre').checked,pi:$('#s_pi').value.trim(),v2:3,temp:parseFloat($('#s_temp').value)||0.9,fp:Math.max(0,parseFloat($('#s_fp').value)||0),ctx:parseInt($('#s_ctx').value)||60,soft:$('#s_soft').checked};const ok=save();render();ok?toast('Сохранено ✓',1):toast('Настройки сохранены, но хранилище переполнено: скачай резервную копию и удали старые чаты')}
+function saveSet(){S.set={key:$('#s_key').value.trim(),prov:$('#s_prov').value,model:$('#s_model').value,custom:$('#s_custom').value.trim(),post:$('#s_post').checked,pre:$('#s_pre').checked,pi:$('#s_pi').value.trim(),v2:3,temp:parseFloat($('#s_temp').value)||0.9,fp:Math.max(0,parseFloat($('#s_fp').value)||0),ctx:parseInt($('#s_ctx').value)||60,soft:$('#s_soft').checked,url:$('#s_url').value.trim()};const ok=save();render();ok?toast('Сохранено ✓',1):toast('Настройки сохранены, но хранилище переполнено: скачай резервную копию и удали старые чаты')}
 function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='lybad-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove()}
 function imp(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.chars||!d.chats||!d.personas)throw 0;ask('Заменить все текущие данные данными из файла?',()=>{S=d;norm();save();render();toast('Данные восстановлены ✓',1)})}catch(e){toast('Файл не похож на резервную копию LybaD')}};r.readAsText(f);inp.value=''}
 
@@ -429,12 +431,17 @@ function sys(c){const p=pers(),ch=S.chats[c.id];
  s+=PACE_SYS[ch.pace||'passion'];
  return mac(s,c)}
 const mac=(t,c)=>{const p=pers();return String(t).replace(/\{\{char\}\}/gi,()=>c.name).replace(/\{\{user\}\}/gi,()=>p?p.name:'Пользователь')};
+/* Адрес запроса: для «Свой посредник» берётся из Настроек; допускается и базовый адрес вида https://хост/v1 */
+function apiUrl(){const p=S.set.prov;if(p!=='custom')return URLS[p];
+ let u=(S.set.url||'').trim();if(!u)throw new Error('Укажите адрес API в Настройках (для «Свой посредник»)');
+ if(!/^https?:\/\//i.test(u))u='https://'+u;
+ return /\/chat\/completions\/?$/.test(u)?u.replace(/\/$/,''):u.replace(/\/+$/,'')+'/chat/completions'}
 async function api(messages,onTok,signal,opt){
  if(!S.set.key)throw new Error('Вставьте API-ключ во вкладке «Настройки»');
  const pz=S.set.prov==='polza',hd={'Authorization':'Bearer '+S.set.key,'Content-Type':'application/json'};
- if(!pz){hd['HTTP-Referer']=location.protocol.startsWith('http')?location.origin:'https://lybad.app';hd['X-Title']='LybaD'}
+ if(S.set.prov==='or'){hd['HTTP-Referer']=location.protocol.startsWith('http')?location.origin:'https://lybad.app';hd['X-Title']='LybaD'}
  const bd={model:S.set.custom||S.set.model,messages,stream:!!onTok,temperature:S.set.temp||0.7,...(S.set.fp>0?{frequency_penalty:S.set.fp}:{}),...(opt||{})},
- post=b=>fetch(URLS[S.set.prov],{method:'POST',signal,headers:hd,body:JSON.stringify(b)});
+ post=b=>fetch(apiUrl(),{method:'POST',signal,headers:hd,body:JSON.stringify(b)});
  let r=await post(bd);
  if(r.status===400&&bd.frequency_penalty){const b2={...bd};delete b2.frequency_penalty;r=await post(b2)}
  if(!r.ok){let t='';try{const j=await r.json();t=(j.error&&j.error.message)||j.message||''}catch(e){}throw Object.assign(new Error('Ошибка '+r.status+(t?': '+t:'')),{status:r.status})}
